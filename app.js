@@ -13,7 +13,7 @@
 
   /* ================= 保存データ ================= */
   function blank() {
-    return { schema: Z.SCHEMA, tasks: [], goals: {}, settings: { sound: true, fx: reduce ? 0 : 2, zoom: 0.8, mode: 'sheet' }, started: null, anchor: null, lastBackup: 0 };
+    return { schema: Z.SCHEMA, tasks: [], goals: {}, settings: { sound: true, fx: reduce ? 0 : 2, zoom: 0.8, mode: 'sheet', theme: 'auto' }, started: null, anchor: null, lastBackup: 0 };
   }
   function fillState(st) {
     const b = blank(), out = Object.assign(b, st);
@@ -49,14 +49,30 @@
 
   /* ================= テーマ（曜日ごとに色調と図形が変わる） ================= */
   const THEMES = [
-    { h1: 340, h2: 28, sides: 6 }, { h1: 210, h2: 262, sides: 3 }, { h1: 168, h2: 205, sides: 4 },
-    { h1: 276, h2: 322, sides: 5 }, { h1: 28, h2: 350, sides: 6 }, { h1: 192, h2: 142, sides: 7 }, { h1: 252, h2: 300, sides: 8 }
+    { id: 'azure', name: '蒼', en: 'AZURE', h1: 210, h2: 262, s: 92, l: 70, sides: 3 },
+    { id: 'gold', name: '金', en: 'GOLD', h1: 44, h2: 26, s: 92, l: 66, sides: 6 },
+    { id: 'crimson', name: '紅', en: 'CRIMSON', h1: 352, h2: 14, s: 88, l: 66, sides: 5 },
+    { id: 'emerald', name: '翠', en: 'EMERALD', h1: 160, h2: 190, s: 80, l: 62, sides: 4 },
+    { id: 'amethyst', name: '紫', en: 'AMETHYST', h1: 276, h2: 322, s: 85, l: 71, sides: 5 },
+    { id: 'amber', name: '橙', en: 'AMBER', h1: 26, h2: 352, s: 94, l: 66, sides: 6 },
+    { id: 'sakura', name: '桜', en: 'SAKURA', h1: 336, h2: 300, s: 82, l: 77, sides: 8 },
+    { id: 'silver', name: '銀', en: 'SILVER', h1: 220, h2: 244, s: 16, l: 80, sides: 6 },
+    { id: 'indigo', name: '藍', en: 'INDIGO', h1: 232, h2: 200, s: 82, l: 69, sides: 7 },
+    { id: 'spring', name: '若草', en: 'SPRING', h1: 96, h2: 152, s: 72, l: 62, sides: 3 },
+    { id: 'aurora', name: '極光', en: 'AURORA', h1: 170, h2: 285, s: 88, l: 66, sides: 7 },
+    { id: 'coral', name: '珊瑚', en: 'CORAL', h1: 8, h2: 40, s: 90, l: 71, sides: 4 },
+    { id: 'moon', name: '月', en: 'MOON', h1: 192, h2: 218, s: 70, l: 75, sides: 8 },
+    { id: 'dusk', name: '黄昏', en: 'TWILIGHT', h1: 302, h2: 22, s: 85, l: 69, sides: 5 }
   ];
+  const THEME_BY_ID = Object.fromEntries(THEMES.map(t => [t.id, t]));
+  /** 毎日おまかせ：日付から決まる並び（連続した日は必ず違う色、14日で全テーマを一巡） */
+  function autoTheme(k) { return THEMES[(((Z.dayNum(k) * 5) % THEMES.length) + THEMES.length) % THEMES.length]; }
   let THEME = THEMES[0];
   function applyTheme() {
-    THEME = THEMES[new Date().getDay()];
+    THEME = THEME_BY_ID[S.settings.theme] || autoTheme(todayKey());
     const r = document.documentElement.style;
     r.setProperty('--h1', THEME.h1); r.setProperty('--h2', THEME.h2);
+    r.setProperty('--s', THEME.s + '%'); r.setProperty('--l', THEME.l + '%');
   }
   applyTheme();
   function applyFxClass() { document.body.classList.toggle('no-fx', S.settings.fx === 0); }
@@ -84,27 +100,27 @@
       c.clearRect(0, 0, W, H);
       const cx = W / 2, cy = H * 0.27, base = Math.min(W, H * 0.7);
       const g = c.createRadialGradient(cx, cy, 0, cx, cy, base * 1.1);
-      g.addColorStop(0, `hsla(${THEME.h1},90%,65%,.20)`);
-      g.addColorStop(.5, `hsla(${THEME.h2},80%,55%,.06)`);
+      g.addColorStop(0, `hsla(${THEME.h1},${THEME.s}%,65%,.20)`);
+      g.addColorStop(.5, `hsla(${THEME.h2},${THEME.s}%,55%,.06)`);
       g.addColorStop(1, 'transparent');
       c.fillStyle = g; c.fillRect(0, 0, W, H);
       c.lineWidth = 1;
       for (let i = 0; i < 28; i++) {
         const a = i * 6.2832 / 28 + t * 0.00002;
-        c.strokeStyle = `hsla(${THEME.h1},80%,75%,${i % 2 ? .035 : .06})`;
+        c.strokeStyle = `hsla(${THEME.h1},${THEME.s}%,75%,${i % 2 ? .035 : .06})`;
         c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * H * 1.2, cy + Math.sin(a) * H * 1.2); c.stroke();
       }
       for (let i = 0; i < 9; i++) {
         const r = base * (0.16 + i * 0.145) + Math.sin(t * 0.0004 + i) * 5;
         const rot = t * 0.00005 * (i % 2 ? 1 : -1) + i * 0.21;
-        c.strokeStyle = `hsla(${i % 2 ? THEME.h1 : THEME.h2},85%,72%,${Math.max(.02, .2 - i * .02)})`;
+        c.strokeStyle = `hsla(${i % 2 ? THEME.h1 : THEME.h2},${THEME.s}%,72%,${Math.max(.02, .2 - i * .02)})`;
         c.lineWidth = i === 0 ? 1.6 : 1;
         poly(cx, cy, r, THEME.sides, rot); c.stroke();
         if (i % 3 === 1) { c.setLineDash([2, 7]); poly(cx, cy, r * 1.06, THEME.sides, -rot); c.stroke(); c.setLineDash([]); }
       }
       for (let i = 0; i < 5; i++) {
         const r = base * (0.3 + i * 0.22), a = t * 0.00012 * (1 + i * .35) + i * 1.7;
-        c.fillStyle = `hsla(${i % 2 ? 44 : THEME.h1},95%,75%,.7)`;
+        c.fillStyle = `hsla(${i % 2 ? 44 : THEME.h1},${i % 2 ? 95 : THEME.s}%,75%,.7)`;
         c.beginPath(); c.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 1.8, 0, 6.2832); c.fill();
       }
       for (const s of stars) {
@@ -140,7 +156,7 @@
     }
     window.addEventListener('resize', size); size();
     const lv = () => S.settings.fx;
-    const hues = () => [THEME.h1, THEME.h2, 44, 44, 48];
+    const hues = () => [THEME.h1, THEME.h2, THEME.h1, 44, 48];
     function burst(x, y, o) {
       o = o || {};
       const L = lv(); if (!L) return;
@@ -188,7 +204,7 @@
         if (p.life >= p.max) { P.splice(i, 1); continue; }
         p.vy += p.g * k; p.vx *= Math.pow(.985, k); p.vy *= Math.pow(.992, k);
         p.x += p.vx * k; p.y += p.vy * k; p.rot += p.vr * k;
-        const t = p.life / p.max, a = Math.pow(1 - t, 1.4), col = `hsla(${p.hue},95%,${68 + 12 * (1 - t)}%,${a})`;
+        const t = p.life / p.max, a = Math.pow(1 - t, 1.4), col = `hsla(${p.hue},${p.hue === 44 || p.hue === 48 ? 95 : THEME.s}%,${68 + 12 * (1 - t)}%,${a})`;
         c.fillStyle = col; c.strokeStyle = col;
         c.save(); c.translate(p.x, p.y); c.rotate(p.rot);
         if (p.kind === 0) star(p.s * (1.1 - t * .4) * 1.5);
@@ -200,7 +216,7 @@
         const r = R[i]; r.life += dt;
         if (r.life >= r.dur) { R.splice(i, 1); continue; }
         const t = r.life / r.dur, e = 1 - Math.pow(1 - t, 3);
-        c.strokeStyle = `hsla(${r.hue},95%,72%,${(1 - t) * .7})`; c.lineWidth = 2 * (1 - t) + .5;
+        c.strokeStyle = `hsla(${r.hue},${r.hue === 44 ? 95 : THEME.s}%,72%,${(1 - t) * .7})`; c.lineWidth = 2 * (1 - t) + .5;
         c.beginPath(); c.arc(r.x, r.y, r.r + r.max * e, 0, 6.2832); c.stroke();
       }
       c.globalCompositeOperation = 'source-over';
@@ -541,6 +557,7 @@
     $('#view-settings').innerHTML = `
       <div class="eyebrow">SETTINGS</div><h2 class="display">設定</h2>
       <div class="group">
+        <button class="row" data-act="open-theme"><div><div class="rt"><span class="tdot"></span>テーマ</div><div class="rs">${S.settings.theme === 'auto' ? '毎日おまかせ（今日は「' + THEME.name + '」）' : '「' + THEME.name + '」を使用中'}</div></div><span class="chev">›</span></button>
         <button class="row" data-act="toggle-sound"><div><div class="rt">効果音</div><div class="rs">完了やピースがはまる瞬間の小さな音</div></div><div class="sw ${S.settings.sound ? 'on' : ''}"></div></button>
         <div class="row"><div><div class="rt">演出</div><div class="rs">光の粒・動く背景の量</div></div>
           <div class="seg"><button data-act="fx" data-v="2" class="${fx === 2 ? 'on' : ''}">標準</button><button data-act="fx" data-v="1" class="${fx === 1 ? 'on' : ''}">控えめ</button><button data-act="fx" data-v="0" class="${fx === 0 ? 'on' : ''}">なし</button></div></div>
@@ -710,6 +727,26 @@
     });
   }
 
+  /* --- テーマ --- */
+  function themeBody() {
+    const auto = S.settings.theme === 'auto' || !THEME_BY_ID[S.settings.theme];
+    const today = autoTheme(todayKey()), tomorrow = autoTheme(Z.addDays(todayKey(), 1));
+    return `<div class="grab"></div>
+      <div class="sh-head"><div><div class="eyebrow">THEME</div><h3>テーマ<small>色調を選ぶと、すぐ全体に反映されます</small></h3></div><button class="x" data-act="close" aria-label="閉じる">✕</button></div>
+      <button class="tauto ${auto ? 'on' : ''}" data-act="theme" data-v="auto"><span class="dice">✦</span><span><div class="tt1">毎日おまかせ</div><div class="tt2">今日は「${today.name}」・明日は「${tomorrow.name}」。毎日ちがう色で、${THEMES.length}日で一巡します</div></span></button>
+      <div class="tgrid">${THEMES.map(t => `<button class="tcard ${!auto && S.settings.theme === t.id ? 'on' : ''}" data-act="theme" data-v="${t.id}" style="--ca:${t.h1};--cb:${t.h2};--cs:${t.s}%;--cl:${t.l}%"><span class="nm">${t.name}</span><span class="en2">${t.en}</span></button>`).join('')}</div>`;
+  }
+  function openTheme() {
+    ui.refreshTheme = () => { const sh = $('#sheet'), y = sh.scrollTop; sh.innerHTML = themeBody(); sh.scrollTop = y; };
+    openSheet(themeBody(), null, () => { ui.refreshTheme = null; });
+  }
+  function setTheme(v, x, y) {
+    S.settings.theme = v; save(); applyTheme(); BG.refresh(); sound('snap');
+    FX.burst(x, y, { n: 22, power: 1 });
+    renderSettings(); renderRoute(); if (ui.refreshTheme) ui.refreshTheme();
+    toast(v === 'auto' ? '毎日おまかせ　—　今日は「' + THEME.name + '」' : 'テーマ　—　「' + THEME.name + '」');
+  }
+
   /* ================= バックアップ（書き出し・復元ポイント・読み込み） ================= */
   const packJSON = () => JSON.stringify(Z.pack(S, VERSION));
   function loadSnaps() { try { return JSON.parse(localStorage.getItem(SNAPKEY)) || []; } catch (e) { return []; } }
@@ -756,7 +793,7 @@
       toast('復元しました');
     }
     save(); ui.board = blockStart(todayKey()); ui.zoom = S.settings.zoom; ui.scrollToday = true;
-    applyFxClass(); BG.refresh(); renderAll();
+    applyTheme(); applyFxClass(); BG.refresh(); renderAll();
   }
 
   function openBackup() {
@@ -906,6 +943,8 @@
       case 'day-down': moveTask(id, 1); break;
       case 'toggle-sound': S.settings.sound = !S.settings.sound; save(); if (S.settings.sound) sound('tick'); renderSettings(); break;
       case 'fx': S.settings.fx = +el.dataset.v; save(); applyFxClass(); BG.refresh(); renderSettings(); if (S.settings.fx) FX.burst(window.innerWidth / 2, window.innerHeight / 2, { n: 24 }); break;
+      case 'open-theme': openTheme(); break;
+      case 'theme': { const [x, y] = pt(e, el); setTheme(el.dataset.v, x, y); break; }
       case 'open-import': openImport(); break;
       case 'open-backup': openBackup(); break;
       case 'snap-restore': {
@@ -919,7 +958,7 @@
           addSnap('消去前'); const keep = loadSnaps();
           S = blank(); S.started = todayKey(); S.anchor = Z.weekStart(S.started); save();
           try { localStorage.setItem(SNAPKEY, JSON.stringify(keep)); } catch (e) { /* noop */ }
-          ui.board = blockStart(todayKey()); applyFxClass(); renderAll(); toast('消去しました');
+          ui.board = blockStart(todayKey()); applyTheme(); applyFxClass(); renderAll(); toast('消去しました');
         } break;
     }
   });
@@ -945,13 +984,17 @@
     let cur = todayKey();
     const tick = () => {
       const k = todayKey();
-      if (k !== cur) { cur = k; applyTheme(); ui.board = blockStart(k); ui.scrollToday = true; renderAll(); autoSnap(); }
+      if (k !== cur) { cur = k; applyTheme(); BG.refresh(); ui.board = blockStart(k); ui.scrollToday = true; renderAll(); autoSnap(); }
     };
     setInterval(tick, 30000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); else { clearTimeout(saveT); save(); } });
+    if (S.settings.theme === 'auto' && S.settings.themeSeen !== todayKey()) {
+      S.settings.themeSeen = todayKey(); saveSoon();
+      setTimeout(() => toast('今日のテーマ　—　「' + THEME.name + '」'), 1400);
+    }
     if (S.tasks.length >= 5 && Date.now() - (S.lastBackup || 0) > 7 * 86400000) setTimeout(() => toast('バックアップから7日以上たっています（設定 → 書き出し）'), 2500);
     if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => { });
   }
   boot();
-  window.__zenith = { S: () => S, ui, renderAll, placePieces, openAdd, openDay, finale, toggleTask, applyState, detect };
+  window.__zenith = { S: () => S, ui, THEMES, autoTheme, setTheme, renderAll, placePieces, openAdd, openDay, finale, toggleTask, applyState, detect };
 })();
